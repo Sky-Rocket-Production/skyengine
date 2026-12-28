@@ -8,7 +8,7 @@ import { AGENT_TOOLS, AGENT_MAX_ITERATIONS, isAllowedTool, safeToolPath } from '
 import { sendMessage, sendChunked, sendPhoto, editMessage, answerCallback, deleteMessage } from '../lib/telegram.js';
 import { listRepos, createRepo, putFile, logFileName, workLogMarkdown, paymentLogMarkdown } from '../lib/ledger.js';
 import { parseCommand, menuKeyboard, scopeKeyboard, scopeConfirmKeyboard } from '../lib/commands.js';
-import { gateAllows, isIdle, nonceCheck, sweepStates, parseCost, validateRepoName, parseWatch, truncateBody, scopeMode, orgTokenSource, switchKey, splitLegacySessions, shouldCompact, sortIndex, modelTools, parseModelInput, isDupUpdate, rememberUpdate, formatSessionView } from '../lib/pure.js';
+import { gateAllows, isIdle, nonceCheck, sweepStates, parseCost, validateRepoName, parseWatch, truncateBody, scopeMode, orgTokenSource, switchKey, splitLegacySessions, shouldCompact, sortIndex, modelTools, parseModelInput, isDupUpdate, rememberUpdate, formatSessionView, formatFullHistory } from '../lib/pure.js';
 import { findCodespace, codespaceState, startCodespace, stopCodespace, listCodespaces } from '../lib/codespaces.js';
 import { githubToken, appInstallationToken } from '../lib/ghapp.js';
 import { push as pushPage, pop as popPage, top as topPage } from '../lib/navstack.js';
@@ -951,11 +951,25 @@ export class Monitor {
           await this.send(chatId, '❌ Session not found.');
           return;
         }
+        const prevActive = await this.activeSessionId();
+        const prevTop = topPage(await this.menuStack());
         index[id] = { ...index[id], updatedAt: Date.now() };
         await this.storage.put('sessions', index);
         await this.storage.put('activeSession', id);
         await this.storage.put('sessionsPage', 0);
-        // OpenCode-style: selecting a session loads its history into the view
+        // OpenCode-style: selecting a session loads its whole history into the
+        // chat as chunked messages; re-selecting the session already on screen
+        // only re-renders the view instead of flooding the chat again
+        const reselect = prevActive === id && prevTop === 'sessionview';
+        if (!reselect) {
+          const msgs = await this.sessionMessages(id);
+          const body = formatFullHistory(msgs);
+          if (body) {
+            const ids = [];
+            await sendChunked(this.env.TELEGRAM_BOT_TOKEN, chatId, body, 3800, ids);
+            for (const mid of ids) await this.trackMsg({ result: { message_id: mid } });
+          }
+        }
         await this.pushMenuPage('sessionview');
         await edit(await this.pageText('sessionview'), 'sessionview');
         return;

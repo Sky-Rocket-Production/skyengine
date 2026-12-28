@@ -99,6 +99,11 @@ export function chunkText(text, limit = 3800) {
   return chunks;
 }
 
+/** Full history as one readable string: every message with a role icon. */
+export function formatFullHistory(msgs) {
+  return (msgs || []).map((m) => `${m.role === 'user' ? '🧑' : '🤖'} ${m.content ?? ''}`).join('\n\n');
+}
+
 /** Session view body: title, message count and the tail of the conversation,
  *  so selecting a session loads its history like OpenCode's session view. */
 export function formatSessionView(title, msgs, cap = 8, each = 200) {
