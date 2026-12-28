@@ -1,0 +1,37 @@
+name = "skyengine"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# ── Durable Object: model URL + watched wallets + scan state ──
+[[durable_objects.bindings]]
+name = "MONITOR"
+class_name = "Monitor"
+
+# Full migration history: v1 created the JobStore class (old paid-flow build),
+# v2 adds the personal Monitor class, v3 deletes JobStore and its orphaned
+# objects. Wrangler replays the whole array from empty, so v1 must stay listed.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["JobStore"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Monitor"]
+
+[[migrations]]
+tag = "v3"
+deleted_classes = ["JobStore"]
+
+# ── Cron: scan wallets every 5 minutes for incoming payments ──
+[triggers]
+crons = ["*/5 * * * *"]
+
+# ── Non-secret vars ──
+[vars]
+ORG_NAME = "Sky-Rocket-Production"
+WORKSPACE_REPO = "workspace"
+CS_OWNER = "tpc-pascal"
+PUBLIC_URL = "https://skyengine.tpc-pascal.workers.dev"
+LOGIN_IDLE_MINUTES = "30"
+SKY_ROCKET_AUTOMATION_APP_ID = "6092741"

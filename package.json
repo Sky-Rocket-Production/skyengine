@@ -1,0 +1,19 @@
+{
+  "name": "skyengine",
+  "version": "2.0.0",
+  "description": "SkyEngine - personal Telegram bot: chat with your model endpoint and get notified when money lands in your wallets",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test $(find tests -name '*.test.js')",
+    "e2e": "bash e2e/run.sh",
+    "e2e:login-tg": "playwright open --save-storage=/tmp/skyengine-e2e/tg.json https://web.telegram.org/a/",
+    "e2e:login-gh": "playwright open --save-storage=/tmp/skyengine-e2e/gh.json https://github.com/login"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "wrangler": "^4.0.0"
+  }
+}
