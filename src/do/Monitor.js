@@ -8,7 +8,7 @@ import { AGENT_TOOLS, AGENT_MAX_ITERATIONS, isAllowedTool, safeToolPath } from '
 import { sendMessage, sendChunked, sendPhoto, editMessage, answerCallback, deleteMessage } from '../lib/telegram.js';
 import { listRepos, createRepo, putFile, logFileName, workLogMarkdown, paymentLogMarkdown } from '../lib/ledger.js';
 import { parseCommand, menuKeyboard, scopeKeyboard, scopeConfirmKeyboard } from '../lib/commands.js';
-import { shouldSkipUpdate, gateAllows, isIdle, nonceCheck, sweepStates, parseCost, validateRepoName, parseWatch, truncateBody, scopeMode, orgTokenSource, switchKey, splitLegacySessions, shouldCompact, sortIndex } from '../lib/pure.js';
+import { shouldSkipUpdate, gateAllows, isIdle, nonceCheck, sweepStates, parseCost, validateRepoName, parseWatch, truncateBody, scopeMode, orgTokenSource, switchKey, splitLegacySessions, shouldCompact, sortIndex, modelTools } from '../lib/pure.js';
 import { findCodespace, codespaceState, startCodespace, stopCodespace, listCodespaces } from '../lib/codespaces.js';
 import { githubToken, appInstallationToken } from '../lib/ghapp.js';
 import { push as pushPage, pop as popPage, top as topPage } from '../lib/navstack.js';
@@ -280,11 +280,10 @@ export class Monitor {
       const org = this.env.ORG_NAME || 'Sky-Rocket-Production';
       return mode === 'org'
         ? `🔒 <b>Scope mode: org-mode</b>\n\nGitHub operations run only with an org credential: the App installation token for <b>${org}</b> or the org-scoped fine-grained PAT (GITHUB_ORG_TOKEN). The personal PAT is disabled.\n\nSwitch to outside-org-mode only when you intentionally manage resources outside ${org}.`
-        : `🔓 <b>Scope mode: outside-org-mode</b>\n\nGitHub operations may use the personal PAT (GITHUB_TOKEN) for resources outside ${org}. Org operations still run through the org credential when one is configured.`;
+        : `🔓 <b>Scope mode: outside-org-mode</b>\n\nThe model behaves as a general chatbot: no org agent tools, free conversation and answers outside the org area. Org credentials still serve the menu operations when you use them.`;
     }
     if (page === 'scopeconf') {
-      const org = this.env.ORG_NAME || 'Sky-Rocket-Production';
-      return `⚠️ <b>Switch to outside-org-mode?</b>\n\nThe personal PAT becomes active for resources outside ${org}. Org operations keep using the org credential. Use only when you intentionally manage outside resources through the bot.`;
+      return `⚠️ <b>Switch to outside-org-mode?</b>\n\nThe model leaves the org agent loop and behaves as a general chatbot outside the org area: no agent tools, free conversation. Org credentials keep serving the menu operations when you use them.`;
     }
     if (page === 'logout') return '🚪 <b>Logout</b>\n\nSaves everything first (all sessions stay in storage + an archive log is written), then ends the active session, removes every bot message from this chat, and logs you out.\n\nYour own messages cannot be deleted by the bot.';
     return MENU_TOP_TEXT;
@@ -461,7 +460,8 @@ export class Monitor {
           modelUrl: c.modelUrl,
           apiKey: c.modelKey || this.env.MODEL_API_KEY,
           messages: ctxMsgs,
-          tools: AGENT_TOOLS,
+          // agent tools exist only inside org-mode; outside-org-mode is a plain chatbot
+          tools: modelTools(scopeMode(c), AGENT_TOOLS),
         });
         const calls = m.tool_calls || [];
         if (!calls.length) { result = m.content; break; }
@@ -763,7 +763,7 @@ export class Monitor {
         const sc = await this.getConfig();
         sc.scope = 'outside';
         await this.setConfig(sc);
-        await edit('🔓 Scope mode is now <b>outside-org-mode</b> — the personal PAT is active for outside resources.', 'scope', scopeKeyboard('outside'));
+        await edit('🔓 Scope mode is now <b>outside-org-mode</b> — the model chats freely without org agent tools.', 'scope', scopeKeyboard('outside'));
         return;
       }
 

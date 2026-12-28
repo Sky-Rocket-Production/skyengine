@@ -100,6 +100,12 @@ export function orgTokenSource(env) {
   return 'none';
 }
 
+/** Model tool surface per scope mode: the agent loop (org tools) exists only in
+ *  org-mode; outside-org-mode runs the model as a plain chatbot without tools. */
+export function modelTools(mode, agentTools) {
+  return mode === 'org' ? agentTools : undefined;
+}
+
 // ── sessions (OpenCode-style: per-session records, recency order, compaction) ──
 /** Split the legacy inline-messages sessions map into a slim index plus
  *  per-session message records. Idempotent: new-format entries have no messages. */
