@@ -375,7 +375,7 @@ export class Monitor {
     const pending = await this.storage.get('pending');
     if (pending && String(pending.chatId) === String(chatId) && Date.now() - (pending.ts || 0) < PENDING_TTL_MS) {
       await this.storage.delete('pending');
-      await this.runPending(pending.action, text, chatId);
+      await this.runPending(pending.action, text, chatId, msg.message_id);
       return;
     }
 
@@ -1003,8 +1003,23 @@ export class Monitor {
     }
   }
 
+  // ── After a successful pending input: remove the user's secret-bearing
+  // message, confirm briefly and return the menu to the page we came from. ──
+  async finishPendingInput(chatId, msgId, confirm, page) {
+    if (msgId) {
+      try { await deleteMessage(this.env.TELEGRAM_BOT_TOKEN, chatId, msgId); } catch { /* private chats may refuse */ }
+    }
+    await this.sendTemp(chatId, confirm, 10_000);
+    const id = await this.menuMsgId();
+    if (id) {
+      try {
+        await editMessage(this.env.TELEGRAM_BOT_TOKEN, chatId, id, await this.pageText(page), menuKeyboard(page));
+      } catch { /* menu gone — next /start rebuilds it */ }
+    }
+  }
+
   // ── Run the action after the user sent the value from the menu ──
-  async runPending(action, text, chatId) {
+  async runPending(action, text, chatId, msgId) {
     if (action === 'newrepo') {
       const [name, ...rest] = text.trim().split(/\s+/);
       if (!validateRepoName(name)) {
@@ -1040,7 +1055,7 @@ export class Monitor {
       c.modelUrl = url;
       c.modelKey = key;
       await this.setConfig(c);
-      await this.send(chatId, `✅ Saved model: ${url} (+ api key)`);
+      await this.finishPendingInput(chatId, msgId, `✅ Saved model: ${url} (+ api key)`, 'model');
       return;
     }
 
@@ -1056,7 +1071,7 @@ export class Monitor {
       const c = await this.getConfig();
       c.watch[parsed.chain] = parsed.address;
       await this.setConfig(c);
-      await this.send(chatId, `✅ Watching wallet ${chain}: ${address}`);
+      await this.finishPendingInput(chatId, msgId, `✅ Watching wallet ${parsed.chain}: ${parsed.address}`, 'wallets');
       return;
     }
 
@@ -1069,7 +1084,7 @@ export class Monitor {
       }
       delete c.watch[chain];
       await this.setConfig(c);
-      await this.send(chatId, `✅ Stopped watching ${chain}`);
+      await this.finishPendingInput(chatId, msgId, `✅ Stopped watching ${chain}`, 'walletsadv');
       return;
     }
 
@@ -1084,7 +1099,7 @@ export class Monitor {
       const costs = (await this.storage.get('costs')) || {};
       costs[m] = usd;
       await this.storage.put('costs', costs);
-      await this.send(chatId, `✅ Recorded cost ${m}: $${usd}`);
+      await this.finishPendingInput(chatId, msgId, `✅ Recorded cost ${m}: $${usd}`, 'finance');
       return;
     }
   }
