@@ -2,10 +2,18 @@
 // without Telegram, GitHub, or the network. Monitor/telegram delegate to these.
 
 // ── webhook dedupe ──
-/** True when an update is a retry (older or equal update_id) and must be dropped. */
-export function shouldSkipUpdate(last, uid) {
+/** Recent-update-id list helpers: a small window of seen ids instead of a
+ *  watermark, so one out-of-band high id can never blacklist real updates. */
+export function isDupUpdate(recent, uid) {
   if (!uid) return false;
-  return last != null && uid <= last;
+  return (recent || []).includes(uid);
+}
+
+export function rememberUpdate(recent, uid, cap = 20) {
+  if (!uid) return recent || [];
+  const next = (recent || []).filter((x) => x !== uid);
+  next.push(uid);
+  return next.length > cap ? next.slice(-cap) : next;
 }
 
 // ── login gate ──

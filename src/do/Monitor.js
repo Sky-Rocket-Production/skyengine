@@ -8,7 +8,7 @@ import { AGENT_TOOLS, AGENT_MAX_ITERATIONS, isAllowedTool, safeToolPath } from '
 import { sendMessage, sendChunked, sendPhoto, editMessage, answerCallback, deleteMessage } from '../lib/telegram.js';
 import { listRepos, createRepo, putFile, logFileName, workLogMarkdown, paymentLogMarkdown } from '../lib/ledger.js';
 import { parseCommand, menuKeyboard, scopeKeyboard, scopeConfirmKeyboard } from '../lib/commands.js';
-import { shouldSkipUpdate, gateAllows, isIdle, nonceCheck, sweepStates, parseCost, validateRepoName, parseWatch, truncateBody, scopeMode, orgTokenSource, switchKey, splitLegacySessions, shouldCompact, sortIndex, modelTools, parseModelInput } from '../lib/pure.js';
+import { gateAllows, isIdle, nonceCheck, sweepStates, parseCost, validateRepoName, parseWatch, truncateBody, scopeMode, orgTokenSource, switchKey, splitLegacySessions, shouldCompact, sortIndex, modelTools, parseModelInput, isDupUpdate, rememberUpdate } from '../lib/pure.js';
 import { findCodespace, codespaceState, startCodespace, stopCodespace, listCodespaces } from '../lib/codespaces.js';
 import { githubToken, appInstallationToken } from '../lib/ghapp.js';
 import { push as pushPage, pop as popPage, top as topPage } from '../lib/navstack.js';
@@ -328,12 +328,18 @@ export class Monitor {
   }
 
   async handle(update) {
-    // Telegram retries failed webhook deliveries — drop duplicates by update_id.
+    // Telegram retries failed webhook deliveries — drop duplicates by a small
+    // window of seen update ids (a watermark could be poisoned by out-of-band ids).
     const uid = update.update_id;
     if (uid) {
-      const last = await this.storage.get('lastUpdate');
-      if (shouldSkipUpdate(last, uid)) return;
-      await this.storage.put('lastUpdate', uid);
+      let recent = await this.storage.get('recentUpdates');
+      if (recent == null) {
+        const legacy = await this.storage.get('lastUpdate');
+        recent = legacy != null ? [legacy] : [];
+        await this.storage.delete('lastUpdate');
+      }
+      if (isDupUpdate(recent, uid)) return;
+      await this.storage.put('recentUpdates', rememberUpdate(recent, uid));
     }
     // Inline keyboard buttons (menu) take their own path.
     if (update.callback_query) {

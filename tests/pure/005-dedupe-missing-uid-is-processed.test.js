@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { shouldSkipUpdate } from '../../src/lib/pure.js';
+import { isDupUpdate } from '../../src/lib/pure.js';
 
-test('dedupe: missing uid is processed', () => {
-  assert.equal(shouldSkipUpdate(5, undefined), false);
+test('missing uid is never a duplicate', () => {
+  assert.equal(isDupUpdate([1, 2], undefined), false); assert.equal(isDupUpdate([1, 2], 0), false);
 });
