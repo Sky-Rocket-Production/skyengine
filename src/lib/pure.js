@@ -38,6 +38,15 @@ export function sweepStates(states, now, ttlMs) {
   return out;
 }
 
+// ── model input ──
+/** Parse "<url> <api key> [model name]" — model optional, default handled by caller. */
+export function parseModelInput(text) {
+  const [url, key, model] = String(text || '').trim().split(/\s+/);
+  if (!url || !/^https?:\/\/\S+$/i.test(url)) return { error: 'bad url' };
+  if (!key) return { error: 'missing key' };
+  return model ? { url, key, model } : { url, key, model: null };
+}
+
 // ── cost input ──
 /** Parse "12.5 [2026-11]" → {usd, month?} or {error}. */
 export function parseCost(text) {

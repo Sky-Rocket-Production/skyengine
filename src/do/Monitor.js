@@ -8,7 +8,7 @@ import { AGENT_TOOLS, AGENT_MAX_ITERATIONS, isAllowedTool, safeToolPath } from '
 import { sendMessage, sendChunked, sendPhoto, editMessage, answerCallback, deleteMessage } from '../lib/telegram.js';
 import { listRepos, createRepo, putFile, logFileName, workLogMarkdown, paymentLogMarkdown } from '../lib/ledger.js';
 import { parseCommand, menuKeyboard, scopeKeyboard, scopeConfirmKeyboard } from '../lib/commands.js';
-import { shouldSkipUpdate, gateAllows, isIdle, nonceCheck, sweepStates, parseCost, validateRepoName, parseWatch, truncateBody, scopeMode, orgTokenSource, switchKey, splitLegacySessions, shouldCompact, sortIndex, modelTools } from '../lib/pure.js';
+import { shouldSkipUpdate, gateAllows, isIdle, nonceCheck, sweepStates, parseCost, validateRepoName, parseWatch, truncateBody, scopeMode, orgTokenSource, switchKey, splitLegacySessions, shouldCompact, sortIndex, modelTools, parseModelInput } from '../lib/pure.js';
 import { findCodespace, codespaceState, startCodespace, stopCodespace, listCodespaces } from '../lib/codespaces.js';
 import { githubToken, appInstallationToken } from '../lib/ghapp.js';
 import { push as pushPage, pop as popPage, top as topPage } from '../lib/navstack.js';
@@ -251,7 +251,8 @@ export class Monitor {
     if (page === 'model') {
       const cur = c.modelUrl ? `<code>${c.modelUrl}</code>` : 'not set';
       const key = c.modelKey ? '✅ set via bot' : (this.env.MODEL_API_KEY ? '✅ secret MODEL_API_KEY' : '⚠️ missing');
-      return `🤖 <b>Model</b>\n\nURL: ${cur}\nAPI key: ${key}\n\n✏️ change URL + key · 🗑 delete model`;
+      const mdl = c.modelName ? `<code>${c.modelName}</code>` : 'auto';
+      return `🤖 <b>Model</b>\n\nURL: ${cur}\nAPI key: ${key}\nModel: ${mdl}\n\n✏️ change URL + key · 🗑 delete model`;
     }
     if (page === 'wallets') {
       const entries = Object.entries(c.watch || {});
@@ -459,6 +460,7 @@ export class Monitor {
         const m = await runModelRaw({
           modelUrl: c.modelUrl,
           apiKey: c.modelKey || this.env.MODEL_API_KEY,
+          modelName: c.modelName || undefined,
           messages: ctxMsgs,
           // agent tools exist only inside org-mode; outside-org-mode is a plain chatbot
           tools: modelTools(scopeMode(c), AGENT_TOOLS),
@@ -493,6 +495,7 @@ export class Monitor {
           summary = await runModel({
             modelUrl: c.modelUrl,
             apiKey: c.modelKey || this.env.MODEL_API_KEY,
+            modelName: c.modelName || undefined,
             messages: [
               { role: 'system', content: 'Summarize this conversation excerpt in at most 8 lines, preserving decisions, facts and open questions.' },
               { role: 'user', content: older.map((m) => `${m.role}: ${m.content}`).join('\n') },
@@ -544,7 +547,9 @@ export class Monitor {
 
       const hint = netFail
         ? '\n\nℹ️ The Codespace hosts the endpoint: if it is stopped the model is offline. Open /start → 🤖 Model → ☁️ Codespace → 🚀 Start.'
-        : '';
+        : /not available|404/i.test(msgText)
+          ? '\n\nℹ️ The endpoint does not know the model name "auto". Set the endpoint\'s own model name: /start → 🤖 Model → ✏️ Change URL + key, send <code>&lt;url&gt; &lt;api key&gt; &lt;model name&gt;</code>.'
+          : '';
       await this.send(chatId, `❌ Model error: ${msgText.slice(0, 200)}${hint}`);
     }
   }
@@ -670,7 +675,7 @@ export class Monitor {
 
       case 'm:model:set':
         await this.storage.put('pending', { action: 'model', chatId, ts: Date.now() });
-        await edit('🤖 Send as: <code>&lt;url&gt; &lt;api key&gt;</code>\nExample: <code>https://xxx.trycloudflare.com sk-abc...</code>', 'cancel');
+        await edit('🤖 Send as: <code>&lt;url&gt; &lt;api key&gt; [model name]</code>\nModel name optional — FreeLLMAPI endpoints accept <code>auto</code>; other endpoints need their own name.\nExample: <code>https://api.example.com sk-abc... gpt-4o-mini</code>', 'cancel');
         return;
 
       case 'm:model:del':
@@ -1046,20 +1051,21 @@ export class Monitor {
     }
 
     if (action === 'model') {
-      const [url, key] = text.trim().split(/\s+/);
-      if (!url || !/^https?:\/\/\S+$/i.test(url)) {
-        await this.send(chatId, '❌ Invalid URL (must start with https://). Resend: <code>&lt;url&gt; &lt;api key&gt;</code>');
+      const parsed = parseModelInput(text);
+      if (parsed.error === 'bad url') {
+        await this.send(chatId, '❌ Invalid URL (must start with https://). Resend: <code>&lt;url&gt; &lt;api key&gt; [model name]</code>');
         return;
       }
-      if (!key) {
-        await this.send(chatId, '❌ Missing API key. Send: <code>&lt;url&gt; &lt;api key&gt;</code>');
+      if (parsed.error === 'missing key') {
+        await this.send(chatId, '❌ Missing API key. Send: <code>&lt;url&gt; &lt;api key&gt; [model name]</code>');
         return;
       }
       const c = await this.getConfig();
-      c.modelUrl = url;
-      c.modelKey = key;
+      c.modelUrl = parsed.url;
+      c.modelKey = parsed.key;
+      c.modelName = parsed.model;
       await this.setConfig(c);
-      await this.finishPendingInput(chatId, msgId, `✅ Saved model: ${url} (+ api key)`, 'model');
+      await this.finishPendingInput(chatId, msgId, `✅ Saved model: ${parsed.url} (+ api key${parsed.model ? `, model ${parsed.model}` : ''})`, 'model');
       return;
     }
 
