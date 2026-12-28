@@ -8,9 +8,9 @@
 export function scopeKeyboard(mode) {
   return {
     inline_keyboard: [
-      mode === 'full'
-        ? [{ text: '🔒 Switch to org-scope', callback_data: 'm:scope:org' }]
-        : [{ text: '🔓 Switch to full scope', callback_data: 'm:scope:full' }],
+      mode === 'outside'
+        ? [{ text: '🔒 Switch to org-mode', callback_data: 'm:scope:org' }]
+        : [{ text: '🔓 Switch to outside-org-mode', callback_data: 'm:scope:outside' }],
       [{ text: '« Back', callback_data: 'm:back' }],
     ],
   };
@@ -19,7 +19,7 @@ export function scopeKeyboard(mode) {
 export function scopeConfirmKeyboard() {
   return {
     inline_keyboard: [
-      [{ text: '⚠️ Confirm full scope', callback_data: 'm:scope:yes' }],
+      [{ text: '⚠️ Confirm outside-org-mode', callback_data: 'm:scope:yes' }],
       [{ text: '« Back', callback_data: 'm:back' }],
     ],
   };

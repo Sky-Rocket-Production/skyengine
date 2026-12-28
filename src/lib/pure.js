@@ -83,10 +83,12 @@ export function chunkText(text, limit = 3800) {
 }
 
 // ── scope mode ──
-/** Effective GitHub scope mode: 'org' (default) keeps every GitHub operation on
- *  the org App installation token; 'full' re-enables the personal PAT fallback. */
+/** Effective scope mode: 'org' (default) keeps every GitHub operation on org
+ *  credentials; 'outside' (outside-org-mode) re-enables the personal PAT for
+ *  resources outside the org. Legacy stored value 'full' maps to 'outside'. */
 export function scopeMode(cfg) {
-  return cfg && cfg.scope === 'full' ? 'full' : 'org';
+  const s = cfg && cfg.scope;
+  return s === 'outside' || s === 'full' ? 'outside' : 'org';
 }
 
 /** Which credential org-scope mode may use: the org App installation token,

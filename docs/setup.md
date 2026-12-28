@@ -14,9 +14,9 @@ Runtime secrets go on Cloudflare (Workers & Pages → skyengine → Settings →
 | `TELEGRAM_WEBHOOK_SECRET` | a random string you choose |
 | `ADMIN_CHAT_ID` | your Telegram ID (from @userinfobot) |
 | `MODEL_API_KEY` | your model endpoint's key |
-| `GITHUB_TOKEN` | personal fallback token — only used in `full` scope mode |
-| `SKY_ROCKET_AUTOMATION_PRIVATE_KEY` | GitHub App private key (PEM) — org-scope mode's preferred credential, paired with `SKY_ROCKET_AUTOMATION_APP_ID` |
-| `GITHUB_ORG_TOKEN` | fine-grained PAT with **Resource owner = the org** — alternative org-scope credential when the App key is not set |
+| `GITHUB_TOKEN` | personal fallback token — only used in outside-org-mode |
+| `SKY_ROCKET_AUTOMATION_PRIVATE_KEY` | GitHub App private key (PEM) — org-mode's preferred credential, paired with `SKY_ROCKET_AUTOMATION_APP_ID` |
+| `GITHUB_ORG_TOKEN` | fine-grained PAT with **Resource owner = the org** — alternative org-mode credential when the App key is not set |
 | `CODESPACES_TOKEN` | token for the Codespace start/stop buttons (Codespaces permission) |
 | `CS_REPORT_SECRET` | shared secret so the Codespace can report its fresh tunnel URL |
 | `COINGECKO_API_KEY` | optional — more reliable price conversion for /balance and /chart |

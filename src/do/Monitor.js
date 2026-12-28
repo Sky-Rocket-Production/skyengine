@@ -279,12 +279,12 @@ export class Monitor {
       const mode = scopeMode(c);
       const org = this.env.ORG_NAME || 'Sky-Rocket-Production';
       return mode === 'org'
-        ? `🔒 <b>Scope mode: org-scope</b>\n\nGitHub operations run only with the App installation token for <b>${org}</b>; the personal PAT fallback is disabled. Repo list/create and public logs stay inside the org.\n\nSwitching to full scope re-enables the PAT fallback for personal resources.`
-        : `🔓 <b>Scope mode: full</b>\n\nGitHub operations may fall back to the personal PAT (GITHUB_TOKEN). Org-scope locks every GitHub operation to the org App token only.`;
+        ? `🔒 <b>Scope mode: org-mode</b>\n\nGitHub operations run only with an org credential: the App installation token for <b>${org}</b> or the org-scoped fine-grained PAT (GITHUB_ORG_TOKEN). The personal PAT is disabled.\n\nSwitch to outside-org-mode only when you intentionally manage resources outside ${org}.`
+        : `🔓 <b>Scope mode: outside-org-mode</b>\n\nGitHub operations may use the personal PAT (GITHUB_TOKEN) for resources outside ${org}. Org operations still run through the org credential when one is configured.`;
     }
     if (page === 'scopeconf') {
       const org = this.env.ORG_NAME || 'Sky-Rocket-Production';
-      return `⚠️ <b>Switch to full scope?</b>\n\nThe personal PAT fallback becomes active again: GitHub operations may touch resources outside ${org}. Use only when you intentionally manage personal repositories through the bot.`;
+      return `⚠️ <b>Switch to outside-org-mode?</b>\n\nThe personal PAT becomes active for resources outside ${org}. Org operations keep using the org credential. Use only when you intentionally manage outside resources through the bot.`;
     }
     if (page === 'logout') return '🚪 <b>Logout</b>\n\nSaves everything first (all sessions stay in storage + an archive log is written), then ends the active session, removes every bot message from this chat, and logs you out.\n\nYour own messages cannot be deleted by the bot.';
     return MENU_TOP_TEXT;
@@ -753,7 +753,7 @@ export class Monitor {
         return;
       }
 
-      case 'm:scope:full': {
+      case 'm:scope:outside': {
         await this.pushMenuPage('scopeconf');
         await edit(await this.pageText('scopeconf'), 'scopeconf', scopeConfirmKeyboard());
         return;
@@ -761,9 +761,9 @@ export class Monitor {
 
       case 'm:scope:yes': {
         const sc = await this.getConfig();
-        sc.scope = 'full';
+        sc.scope = 'outside';
         await this.setConfig(sc);
-        await edit('🔓 Scope mode is now <b>full</b> — the personal PAT fallback is active.', 'scope', scopeKeyboard('full'));
+        await edit('🔓 Scope mode is now <b>outside-org-mode</b> — the personal PAT is active for outside resources.', 'scope', scopeKeyboard('outside'));
         return;
       }
 
@@ -771,7 +771,7 @@ export class Monitor {
         const sc = await this.getConfig();
         sc.scope = 'org';
         await this.setConfig(sc);
-        await edit('🔒 Scope mode is now <b>org-scope</b> — GitHub operations use only the org App token.', 'scope', scopeKeyboard('org'));
+        await edit('🔒 Scope mode is now <b>org-mode</b> — GitHub operations use only org credentials.', 'scope', scopeKeyboard('org'));
         return;
       }
 
