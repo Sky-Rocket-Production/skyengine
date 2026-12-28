@@ -237,6 +237,14 @@ export class Monitor {
     return { inline_keyboard: rows };
   }
 
+  // ── The keyboard that belongs to a page; menuKeyboard lacks the dynamic pages ──
+  async pageKeyboard(page) {
+    if (page === 'sessions') return this.sessionsKeyboard();
+    if (page === 'scope') return scopeKeyboard(scopeMode(await this.getConfig()));
+    if (page === 'scopeconf') return scopeConfirmKeyboard();
+    return menuKeyboard(page);
+  }
+
   async pushMenuPage(page) {
     await this.storage.put('menuStack', pushPage(await this.menuStack(), page));
   }
@@ -268,7 +276,13 @@ export class Monitor {
       const e = id ? index[id] : null;
       const title = e ? (e.title || id) : '(none)';
       const n = e ? e.count : 0;
-      return `🗂 <b>Sessions</b>\n\nActive: <b>${title}</b> (${n} messages)\n\nPick a session to switch, or start a new one.`;
+      let preview = '';
+      if (id) {
+        const msgs = await this.sessionMessages(id);
+        const last = msgs.slice(-3).map((m) => `${m.role === 'user' ? '🧑' : '🤖'} ${truncateBody(m.content, 80)}`).join('\n');
+        if (last) preview = `\n\n${last}`;
+      }
+      return `🗂 <b>Sessions</b>\n\nActive: <b>${title}</b> (${n} messages)\n\nPick a session to switch, or start a new one.${preview}`;
     }
     if (page === 'modeladv') return '⚙️ <b>Model advanced</b>';
     if (page === 'walletsadv') return '⚙️ <b>Wallets advanced</b>';
@@ -676,10 +690,10 @@ export class Monitor {
       // menu messages in the chat must not steal edits from the live menu
       const target = (await this.menuMsgId()) || msgId;
       try {
-        await editMessage(token, chatId, target, text, kb || menuKeyboard(page));
+        await editMessage(token, chatId, target, text, kb || await this.pageKeyboard(page));
       } catch {
         // menu message gone (user deleted it) — send a fresh one instead
-        const res = await sendMessage(token, chatId, text, { reply_markup: kb || menuKeyboard(page) });
+        const res = await sendMessage(token, chatId, text, { reply_markup: kb || await this.pageKeyboard(page) });
         await this.trackMsg(res);
         const id = res?.result?.message_id;
         if (id) await this.storage.put('menuMsg', id);
@@ -934,7 +948,9 @@ export class Monitor {
         await this.storage.put('sessions', index);
         await this.storage.put('activeSession', id);
         await this.storage.put('sessionsPage', 0);
-        await this.editResult(chatId, `🗂 Switched to session «${index[id].title || id}».`);
+        // OpenCode-style: selecting a session loads its view — re-render the
+        // sessions page with the new active session and its recent messages
+        await edit(await this.pageText('sessions'), 'sessions', await this.sessionsKeyboard());
         return;
       }
 
