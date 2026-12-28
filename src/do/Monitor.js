@@ -457,6 +457,7 @@ export class Monitor {
       let result = null;
       const ctxMsgs = contextOf({ messages: msgs });
       const loopStart = Date.now();
+      console.log('agent start sid=' + sid + ' msgs=' + msgs.length + ' scope=' + scopeMode(c));
       for (let iter = 0; iter < AGENT_MAX_ITERATIONS; iter++) {
         if (Date.now() - loopStart > 150_000) { result = '(agent stopped: time budget reached)'; break; }
         let m;
@@ -487,6 +488,7 @@ export class Monitor {
           }
         }
         const calls = m.tool_calls || [];
+        console.log('agent iter=' + iter + ' tools=' + calls.length + ' contentLen=' + (m.content ? m.content.length : 0));
         if (!calls.length) { result = m.content; break; }
         ctxMsgs.push({ role: 'assistant', content: m.content ?? '', tool_calls: calls });
         for (const tc of calls) {
@@ -506,6 +508,7 @@ export class Monitor {
         }
       }
       if (result == null) result = '(reached the tool iteration cap without a final answer)';
+      console.log('agent done resultLen=' + (result ? result.length : 0));
       msgs.push({ role: 'assistant', content: truncateBody(result) });
       // OpenCode-style compaction: summarise the older half instead of losing it
       if (shouldCompact(msgs)) {
@@ -546,6 +549,7 @@ export class Monitor {
       await this.publicLog('work', workLogMarkdown({ prompt, result, modelUrl: c.modelUrl, session: sid }));
     } catch (e) {
       const msgText = String(e?.message || e);
+      console.log('agent error ' + msgText.slice(0, 160));
       const netFail = /fetch failed|ECONN|ENOTFOUND|aborted|timeout/i.test(msgText);
 
       // Endpoint dead because the Codespace is stopped? Start it and promise a retry of this message.
