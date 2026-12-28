@@ -808,12 +808,9 @@ export class Monitor {
         const ids = (await this.storage.get('msgIds')) || [];
         for (const id of ids) await this.deleteMsg(chatId, id);
         await this.storage.delete('msgIds');
-        // 3) End the active session.
-        if (sid) {
-          delete sessions[sid];
-          await this.storage.put('sessions', sessions);
-          await this.storage.delete('activeSession');
-        }
+        // 3) Clear the active pointer; the session itself stays in storage so
+        //    re-login can resume it (the archive above is the durable copy).
+        await this.storage.delete('activeSession');
         await this.storage.delete('menuMsg');
         await this.storage.put('menuStack', []);
         await this.storage.delete('pending');
