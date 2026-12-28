@@ -456,15 +456,36 @@ export class Monitor {
       // bot executes them (owner-gated, org-scoped) and feeds results back.
       let result = null;
       const ctxMsgs = contextOf({ messages: msgs });
+      const loopStart = Date.now();
       for (let iter = 0; iter < AGENT_MAX_ITERATIONS; iter++) {
-        const m = await runModelRaw({
-          modelUrl: c.modelUrl,
-          apiKey: c.modelKey || this.env.MODEL_API_KEY,
-          modelName: c.modelName || undefined,
-          messages: ctxMsgs,
-          // agent tools exist only inside org-mode; outside-org-mode is a plain chatbot
-          tools: modelTools(scopeMode(c), AGENT_TOOLS),
-        });
+        if (Date.now() - loopStart > 150_000) { result = '(agent stopped: time budget reached)'; break; }
+        let m;
+        const withTools = modelTools(scopeMode(c), AGENT_TOOLS);
+        try {
+          m = await runModelRaw({
+            modelUrl: c.modelUrl,
+            apiKey: c.modelKey || this.env.MODEL_API_KEY,
+            modelName: c.modelName || undefined,
+            messages: ctxMsgs,
+            // agent tools exist only inside org-mode; outside-org-mode is a plain chatbot
+            tools: withTools,
+            timeoutMs: 60_000,
+          });
+        } catch (e) {
+          // endpoints that cannot speak the tool protocol get one plain-chat retry
+          // instead of a silent death mid-loop
+          if (withTools && /tool|function|role/i.test(String(e?.message || e))) {
+            m = await runModelRaw({
+              modelUrl: c.modelUrl,
+              apiKey: c.modelKey || this.env.MODEL_API_KEY,
+              modelName: c.modelName || undefined,
+              messages: ctxMsgs,
+              timeoutMs: 60_000,
+            });
+          } else {
+            throw e;
+          }
+        }
         const calls = m.tool_calls || [];
         if (!calls.length) { result = m.content; break; }
         ctxMsgs.push({ role: 'assistant', content: m.content ?? '', tool_calls: calls });
@@ -479,7 +500,7 @@ export class Monitor {
             } catch (e) {
               out = `tool error: ${String(e?.message || e).slice(0, 300)}`;
             }
-            await this.sendTemp(chatId, `🔧 ${name}…`);
+            await this.sendTemp(chatId, `🔧 ${name}…`, 45_000);
           }
           ctxMsgs.push({ role: 'tool', tool_call_id: tc.id, content: truncateBody(out, 2000) });
         }
