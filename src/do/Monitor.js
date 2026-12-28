@@ -490,7 +490,11 @@ export class Monitor {
         const calls = m.tool_calls || [];
         console.log('agent iter=' + iter + ' tools=' + calls.length + ' contentLen=' + (m.content ? m.content.length : 0));
         if (!calls.length) { result = m.content; break; }
-        ctxMsgs.push({ role: 'assistant', content: m.content ?? '', tool_calls: calls });
+        // Execute tools, then fold the results into the conversation as plain
+        // messages: endpoints that mishandle the OpenAI tool protocol (or ignore
+        // tools entirely) still continue, and tool-capable models can call tools
+        // again on the next turn.
+        const results = [];
         for (const tc of calls) {
           const name = tc.function?.name || '';
           let out;
@@ -504,8 +508,10 @@ export class Monitor {
             }
             await this.sendTemp(chatId, `🔧 ${name}…`, 45_000);
           }
-          ctxMsgs.push({ role: 'tool', tool_call_id: tc.id, content: truncateBody(out, 2000) });
+          results.push(`${name}: ${truncateBody(out, 2000)}`);
         }
+        if (m.content) ctxMsgs.push({ role: 'assistant', content: truncateBody(m.content, 2000) });
+        ctxMsgs.push({ role: 'user', content: `[tool results — continue from these]\n${results.join('\n')}` });
       }
       if (result == null) result = '(reached the tool iteration cap without a final answer)';
       console.log('agent done resultLen=' + (result ? result.length : 0));
