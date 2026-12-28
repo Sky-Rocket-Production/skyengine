@@ -54,14 +54,14 @@ export default {
       const mj = await meRes.json();
       const loginName = mj.login || '';
       const allowed = (env.ALLOWED_GITHUB_USERS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-      const notify = (text) => stub.fetch(new Request('http://do/notify', { method: 'POST', body: JSON.stringify({ chat, text }) }));
+      const notify = (text, temp = false) => stub.fetch(new Request('http://do/notify', { method: 'POST', body: JSON.stringify({ chat, text, temp }) }));
 
       if (!loginName || !allowed.includes(loginName.toLowerCase())) {
         await notify(`❌ GitHub account ${loginName || '?'} is not in the allowlist.`);
         return new Response('not authorized', { status: 403 });
       }
       await stub.fetch(new Request('http://do/login', { method: 'POST', body: JSON.stringify({ chat, github: loginName, n }) }));
-      await notify(`✅ Logged in via GitHub as ${loginName}. Return to Telegram and send /start.`);
+      await notify(`✅ Logged in via GitHub as ${loginName}. Return to Telegram and send /start.`, true);
       return new Response('<h1>✅ Logged in</h1><p>Return to Telegram and send /start.</p><p id="autoclose">This tab closes automatically…</p><script>setTimeout(function(){window.close();setTimeout(function(){var t=document.getElementById("autoclose");if(t)t.textContent="You can close this tab now.";},1200);},1500);</script>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
     }
 

@@ -83,8 +83,12 @@ export class Monitor {
       return new Response('ok');
     }
     if (request.method === 'POST' && url.pathname === '/notify') {
-      const { chat, text } = await request.json();
-      // Auth notifications persist (tracked) so failures are never missed.
+      const { chat, text, temp } = await request.json();
+      // Success notices self-delete; failures persist (tracked) so they are never missed.
+      if (temp) {
+        await this.sendTemp(String(chat), text, 20_000);
+        return Response.json({ ok: true });
+      }
       const res = await sendMessage(this.env.TELEGRAM_BOT_TOKEN, String(chat), text);
       await this.trackMsg(res);
       return new Response('ok');
