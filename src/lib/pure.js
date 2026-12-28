@@ -99,6 +99,14 @@ export function chunkText(text, limit = 3800) {
   return chunks;
 }
 
+/** Session view body: title, message count and the tail of the conversation,
+ *  so selecting a session loads its history like OpenCode's session view. */
+export function formatSessionView(title, msgs, cap = 8, each = 200) {
+  const all = msgs || [];
+  const lines = all.slice(-cap).map((m) => `${m.role === 'user' ? '🧑' : '🤖'} ${String(m.content ?? '').slice(0, each)}`);
+  return `🗂 <b>Session «${title}»</b> (${all.length} messages)\n\n${lines.join('\n\n')}`;
+}
+
 // ── scope mode ──
 /** Effective scope mode: 'org' (default) keeps every GitHub operation on org
  *  credentials; 'outside' (outside-org-mode) re-enables the personal PAT for

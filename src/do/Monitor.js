@@ -8,7 +8,7 @@ import { AGENT_TOOLS, AGENT_MAX_ITERATIONS, isAllowedTool, safeToolPath } from '
 import { sendMessage, sendChunked, sendPhoto, editMessage, answerCallback, deleteMessage } from '../lib/telegram.js';
 import { listRepos, createRepo, putFile, logFileName, workLogMarkdown, paymentLogMarkdown } from '../lib/ledger.js';
 import { parseCommand, menuKeyboard, scopeKeyboard, scopeConfirmKeyboard } from '../lib/commands.js';
-import { gateAllows, isIdle, nonceCheck, sweepStates, parseCost, validateRepoName, parseWatch, truncateBody, scopeMode, orgTokenSource, switchKey, splitLegacySessions, shouldCompact, sortIndex, modelTools, parseModelInput, isDupUpdate, rememberUpdate } from '../lib/pure.js';
+import { gateAllows, isIdle, nonceCheck, sweepStates, parseCost, validateRepoName, parseWatch, truncateBody, scopeMode, orgTokenSource, switchKey, splitLegacySessions, shouldCompact, sortIndex, modelTools, parseModelInput, isDupUpdate, rememberUpdate, formatSessionView } from '../lib/pure.js';
 import { findCodespace, codespaceState, startCodespace, stopCodespace, listCodespaces } from '../lib/codespaces.js';
 import { githubToken, appInstallationToken } from '../lib/ghapp.js';
 import { push as pushPage, pop as popPage, top as topPage } from '../lib/navstack.js';
@@ -270,7 +270,14 @@ export class Monitor {
       return `👛 <b>Watched wallets</b>\n\n${list}`;
     }
     if (page === 'cs') return '☁️ <b>Codespace uplink</b>\n\nManage the machine hosting the model endpoint.';
-    if (page === 'sessions') {
+    if (page === 'sessionview') {
+    const index = await this.sessions();
+    const id = await this.activeSessionId();
+    const e = id ? index[id] : null;
+    const msgs = id ? await this.sessionMessages(id) : [];
+    return formatSessionView(e ? (e.title || id) : '(none)', msgs);
+  }
+  if (page === 'sessions') {
       const index = await this.sessions();
       const id = await this.activeSessionId();
       const e = id ? index[id] : null;
@@ -948,9 +955,9 @@ export class Monitor {
         await this.storage.put('sessions', index);
         await this.storage.put('activeSession', id);
         await this.storage.put('sessionsPage', 0);
-        // OpenCode-style: selecting a session loads its view — re-render the
-        // sessions page with the new active session and its recent messages
-        await edit(await this.pageText('sessions'), 'sessions', await this.sessionsKeyboard());
+        // OpenCode-style: selecting a session loads its history into the view
+        await this.pushMenuPage('sessionview');
+        await edit(await this.pageText('sessionview'), 'sessionview');
         return;
       }
 

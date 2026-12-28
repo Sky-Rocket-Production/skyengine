@@ -118,6 +118,9 @@ export function menuKeyboard(page = 'top') {
   if (page === 'cancel') {
     return { inline_keyboard: [[k('✖️ Cancel input', 'm:cancel')]] };
   }
+  if (page === 'sessionview') {
+    return { inline_keyboard: [[k('« Back', 'm:back')]] };
+  }
   if (page === 'result') {
     return { inline_keyboard: [[k('« Back', 'm:back')]] };
   }
