@@ -80,6 +80,9 @@ export class Monitor {
         delete states[n];
         await this.storage.put('oauthStates', states);
       }
+      // Auto-open the main menu: the login menu and link must not linger.
+      await this.storage.delete('pending');
+      await this.sendMenu(String(chat));
       return new Response('ok');
     }
     if (request.method === 'POST' && url.pathname === '/notify') {

@@ -34,7 +34,7 @@ test('S2 GitHub OAuth login completes when logged out', async ({ page, browser }
   await p2.waitForURL(/workers\.dev\/oauth\/callback/, { timeout: 60_000 });
   await gh.close();
 
-  await expectBotSays(page, 'Logged in', 60_000);
-  await send(page, '/start');
+  // the menu opens by itself right after login — no /start needed
+  await expectBotSays(page, 'SkyEngine menu', 60_000);
   expect(await sees(page, 'SkyEngine menu', 15_000)).toBe(true);
 });
